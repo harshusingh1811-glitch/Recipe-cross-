@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user preferences, pantry ingredients, saved favorite recipe IDs, and liked recipe IDs.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address.",
+          "maxLength": 150
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional profile avatar URL.",
+          "maxLength": 500
+        },
+        "darkMode": {
+          "type": "boolean",
+          "description": "User dark mode preference."
+        },
+        "dietaryFilter": {
+          "type": "string",
+          "enum": ["all", "veg", "non-veg"],
+          "description": "Default dietary filter preference."
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "hi", "hinglish", "es", "fr"],
+          "description": "Preferred app display and voice assistant language."
+        },
+        "favoriteRecipeIds": {
+          "type": "array",
+          "description": "List of saved favorite recipe IDs (bounded).",
+          "maxLength": 100
+        },
+        "likedRecipeIds": {
+          "type": "array",
+          "description": "List of recipe IDs the user liked (bounded).",
+          "maxLength": 100
+        },
+        "pantryIngredients": {
+          "type": "array",
+          "description": "List of ingredient names currently available in the user's kitchen (bounded).",
+          "maxLength": 60
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["uid", "darkMode", "dietaryFilter", "favoriteRecipeIds", "likedRecipeIds", "pantryIngredients", "updatedAt"]
+    },
+    "RecipeFeedback": {
+      "title": "RecipeFeedback",
+      "description": "User rating and feedback submitted at the end of a recipe.",
+      "type": "object",
+      "properties": {
+        "recipeId": {
+          "type": "string",
+          "description": "Identifier of the recipe being reviewed.",
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the reviewer.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name shown alongside feedback.",
+          "maxLength": 80
+        },
+        "rating": {
+          "type": "number",
+          "description": "Star rating from 1 to 5."
+        },
+        "liked": {
+          "type": "boolean",
+          "description": "Whether the user marked this recipe as liked."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Written feedback from the user.",
+          "minLength": 2,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when feedback was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when feedback was updated."
+        }
+      },
+      "required": ["recipeId", "authorUid", "authorName", "rating", "liked", "comment", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile document storing PII, preferences, pantry, favorites, and liked recipes."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/RecipeFeedback" },
+      "description": "Community recipe feedback entries readable by signed-in or public readers (no PII) and writable strictly by their verified author."
+    }
+  }
+}

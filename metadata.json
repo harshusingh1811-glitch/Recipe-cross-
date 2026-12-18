@@ -1,0 +1,8 @@
+{
+  "name": "Zayka Atlas",
+  "description": "Global Veg & Non-Veg Recipe Companion with Pantry Matcher, Special World Dishes, Favorites, and Community Feedback.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
