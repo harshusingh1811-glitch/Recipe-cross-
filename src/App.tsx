@@ -38,7 +38,8 @@ import { ProfileModal } from './components/ProfileModal';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
 
-const LOCAL_STORAGE_KEY = 'zayka_atlas_prefs_v1';
+const LOCAL_STORAGE_KEY = 'recipe_cross_prefs_v1';
+const LEGACY_LOCAL_STORAGE_KEY = 'zayka_atlas_prefs_v1';
 
 const VALID_LANGUAGES: AppLanguage[] = ['en', 'hi', 'hinglish', 'es', 'fr'];
 
@@ -59,7 +60,8 @@ interface LocalPrefs {
 
 function readLocalPrefs(): LocalPrefs {
   try {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+    const raw =
+      localStorage.getItem(LOCAL_STORAGE_KEY) || localStorage.getItem(LEGACY_LOCAL_STORAGE_KEY);
     if (!raw) {
       return {
         darkMode: false,
