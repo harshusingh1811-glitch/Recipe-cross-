@@ -1,5 +1,6 @@
 import type { Recipe } from '../types';
 import { DISH_PHOTOS, resolveDishPhotoUrl } from './dishPhotos';
+import { getResearchedDishPhoto } from './dishPhotosByName';
 import { buildGlobalCatalog } from './globalCatalog';
 
 export const HERO_BANNER_IMAGE = DISH_PHOTOS.heroFeast;
@@ -842,7 +843,10 @@ export const FLAGSHIP_RECIPES: Recipe[] = [
 
 const flagshipWithImages: Recipe[] = FLAGSHIP_RECIPES.map((r) => ({
   ...r,
-  imageUrl: r.imageUrl ?? resolveDishPhotoUrl(r.artworkVariant, r.diet),
+  imageUrl:
+    r.imageUrl ??
+    getResearchedDishPhoto(r.country, r.nativeName) ??
+    resolveDishPhotoUrl(r.artworkVariant, r.diet),
 }));
 
 const flagshipIds = new Set(flagshipWithImages.map((r) => r.id));

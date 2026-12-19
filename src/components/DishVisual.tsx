@@ -113,23 +113,31 @@ function PlateIllustration({ variant }: { variant: Recipe['artworkVariant'] }) {
 }
 
 export const DishVisual: React.FC<DishVisualProps> = ({ recipe, className = '', priority = false }) => {
-  const [imageError, setImageError] = useState(false);
+  const [fallbackStage, setFallbackStage] = useState<0 | 1 | 2>(0);
   const bgGradient = ARTWORK_BACKGROUNDS[recipe.artworkVariant];
-  const photoUrl = recipe.imageUrl || resolveDishPhotoUrl(recipe.artworkVariant, recipe.diet);
+  const localFallbackUrl = resolveDishPhotoUrl(recipe.artworkVariant, recipe.diet);
+  const primaryPhotoUrl = recipe.imageUrl || localFallbackUrl;
+  const activeUrl = fallbackStage === 0 ? primaryPhotoUrl : fallbackStage === 1 ? localFallbackUrl : '';
 
   useEffect(() => {
-    setImageError(false);
-  }, [photoUrl]);
+    setFallbackStage(0);
+  }, [primaryPhotoUrl]);
 
-  if (photoUrl && !imageError) {
+  if (activeUrl && fallbackStage < 2) {
     return (
       <div className={`relative overflow-hidden bg-zinc-900 ${className}`}>
         <img
-          src={photoUrl}
+          src={activeUrl}
           alt={recipe.title}
           referrerPolicy="no-referrer"
           loading={priority ? 'eager' : 'lazy'}
-          onError={() => setImageError(true)}
+          onError={() => {
+            if (fallbackStage === 0 && primaryPhotoUrl !== localFallbackUrl) {
+              setFallbackStage(1);
+            } else {
+              setFallbackStage(2);
+            }
+          }}
           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
       </div>

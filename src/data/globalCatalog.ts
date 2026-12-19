@@ -1,5 +1,6 @@
 import type { DietaryType, Ingredient, Recipe, RecipeStep } from '../types';
 import { resolveDishPhotoUrl } from './dishPhotos';
+import { getResearchedDishPhoto } from './dishPhotosByName';
 
 interface DishSeed {
   baseTitle: string;
@@ -2459,7 +2460,9 @@ export function buildGlobalCatalog(existingIds: Set<string>): Recipe[] {
             servings: 4,
             difficulty: dish.difficulty,
             calories,
-            imageUrl: resolveDishPhotoUrl(dish.artworkVariant, dish.diet),
+            imageUrl:
+              getResearchedDishPhoto(pack.country, dish.nativeLabel) ??
+              resolveDishPhotoUrl(dish.artworkVariant, dish.diet),
             artworkVariant: dish.artworkVariant,
             accentTone: dish.accentTone,
             ingredients,
