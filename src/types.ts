@@ -51,6 +51,32 @@ export interface Recipe {
   accentTone: string;
   ingredients: Ingredient[];
   steps: RecipeStep[];
+  isCommunity?: boolean;
+  submittedBy?: string;
+}
+
+export type RecipeSubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface RecipeSubmission {
+  id: string;
+  title: string;
+  nativeName: string;
+  country: string;
+  diet: DietaryType;
+  prepMinutes: number;
+  cookMinutes: number;
+  servings: number;
+  difficulty: 'Easy' | 'Medium' | 'Chef';
+  description: string;
+  ingredientsText: string;
+  stepsText: string;
+  imageUrl: string;
+  authorUid: string;
+  authorName: string;
+  status: RecipeSubmissionStatus;
+  reviewNote: string;
+  createdAtMs: number;
+  updatedAtMs: number;
 }
 
 export interface RecipeFeedbackItem {

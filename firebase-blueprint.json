@@ -112,6 +112,125 @@
         }
       },
       "required": ["recipeId", "authorUid", "authorName", "rating", "liked", "comment", "createdAt", "updatedAt"]
+    },
+    "RecipeSubmission": {
+      "title": "RecipeSubmission",
+      "description": "User-submitted global dish awaiting admin approval before appearing live in the Recipe Cross catalog.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Name of the submitted dish.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "nativeName": {
+          "type": "string",
+          "description": "Optional local or native name of the dish.",
+          "maxLength": 100
+        },
+        "country": {
+          "type": "string",
+          "description": "Country or origin cuisine of the dish.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "diet": {
+          "type": "string",
+          "enum": ["veg", "non-veg"],
+          "description": "Dietary classification."
+        },
+        "prepMinutes": {
+          "type": "number",
+          "description": "Preparation time in minutes."
+        },
+        "cookMinutes": {
+          "type": "number",
+          "description": "Cooking time in minutes."
+        },
+        "servings": {
+          "type": "number",
+          "description": "Number of servings."
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Easy", "Medium", "Chef"],
+          "description": "Difficulty level."
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of the dish.",
+          "minLength": 10,
+          "maxLength": 500
+        },
+        "ingredientsText": {
+          "type": "string",
+          "description": "Ingredients listed one per line.",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "stepsText": {
+          "type": "string",
+          "description": "Cooking method steps listed one per line.",
+          "minLength": 10,
+          "maxLength": 4000
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Optional HTTPS image URL for the dish.",
+          "maxLength": 600,
+          "pattern": "^$|^https://.+"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the submitting user.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name of the submitting user.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"],
+          "description": "Moderation status controlled by admin."
+        },
+        "reviewNote": {
+          "type": "string",
+          "description": "Optional admin review note.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when last updated."
+        }
+      },
+      "required": [
+        "title",
+        "country",
+        "diet",
+        "prepMinutes",
+        "cookMinutes",
+        "servings",
+        "difficulty",
+        "description",
+        "ingredientsText",
+        "stepsText",
+        "authorUid",
+        "authorName",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -122,6 +241,10 @@
     "/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/RecipeFeedback" },
       "description": "Community recipe feedback entries readable by signed-in or public readers (no PII) and writable strictly by their verified author."
+    },
+    "/recipeSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/RecipeSubmission" },
+      "description": "Community-submitted dishes. Users create pending entries; admin reviews and approves/rejects; approved entries are readable by everyone."
     }
   }
 }

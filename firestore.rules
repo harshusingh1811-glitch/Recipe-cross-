@@ -27,6 +27,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'shivamsingh54544@gmail.com';
+    }
+
     function isValidStringList(listVal, maxLen) {
       return listVal is list
         && listVal.size() <= maxLen
@@ -110,6 +114,64 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidRecipeSubmission(data) {
+      return data.keys().hasAll([
+          'title',
+          'country',
+          'diet',
+          'prepMinutes',
+          'cookMinutes',
+          'servings',
+          'difficulty',
+          'description',
+          'ingredientsText',
+          'stepsText',
+          'authorUid',
+          'authorName',
+          'status',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'nativeName',
+          'country',
+          'diet',
+          'prepMinutes',
+          'cookMinutes',
+          'servings',
+          'difficulty',
+          'description',
+          'ingredientsText',
+          'stepsText',
+          'imageUrl',
+          'authorUid',
+          'authorName',
+          'status',
+          'reviewNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && (!('nativeName' in data) || (data.nativeName is string && data.nativeName.size() <= 100))
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 60
+        && data.diet in ['veg', 'non-veg']
+        && data.prepMinutes is number && data.prepMinutes >= 1 && data.prepMinutes <= 300
+        && data.cookMinutes is number && data.cookMinutes >= 1 && data.cookMinutes <= 600
+        && data.servings is number && data.servings >= 1 && data.servings <= 20
+        && data.difficulty in ['Easy', 'Medium', 'Chef']
+        && data.description is string && data.description.size() >= 10 && data.description.size() <= 500
+        && data.ingredientsText is string && data.ingredientsText.size() >= 5 && data.ingredientsText.size() <= 2000
+        && data.stepsText is string && data.stepsText.size() >= 10 && data.stepsText.size() <= 4000
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 600 && data.imageUrl.matches('^$|^https://.+$')))
+        && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
       allow list: if false;
@@ -163,6 +225,41 @@ service cloud.firestore {
       allow delete: if isVerified()
         && isValidId(feedbackId)
         && existing().authorUid == request.auth.uid;
+    }
+
+    match /recipeSubmissions/{submissionId} {
+      allow get: if isValidId(submissionId) && (
+        resource.data.status == 'approved'
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isAdmin()
+      );
+      allow list: if resource.data.status == 'approved'
+        || (isSignedIn() && resource.data.authorUid == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerified()
+        && isValidId(submissionId)
+        && isValidRecipeSubmission(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().status == 'pending'
+        && (!('reviewNote' in incoming()) || incoming().reviewNote == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(submissionId)
+        && isValidRecipeSubmission(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().authorName == existing().authorName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status',
+          'reviewNote',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(submissionId) && (
+        isAdmin()
+        || (isVerified() && existing().authorUid == request.auth.uid && existing().status != 'approved')
+      );
     }
   }
 }

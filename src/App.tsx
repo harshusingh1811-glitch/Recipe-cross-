@@ -7,12 +7,23 @@ import {
   Languages,
   Menu,
   Mic,
+  PlusCircle,
   Search,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
 import {
   auth,
   db,
@@ -37,6 +48,11 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { ProfileModal } from './components/ProfileModal';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
 import { VoiceAssistantModal } from './components/VoiceAssistantModal';
+import {
+  isAdminUser,
+  ShareDishModal,
+  submissionToRecipe,
+} from './components/ShareDishModal';
 
 const LOCAL_STORAGE_KEY = 'recipe_cross_prefs_v1';
 const LEGACY_LOCAL_STORAGE_KEY = 'zayka_atlas_prefs_v1';
@@ -136,7 +152,13 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [shareInitialTab, setShareInitialTab] = useState<'submit' | 'mine' | 'admin'>('submit');
+  const [communityRecipes, setCommunityRecipes] = useState<Recipe[]>([]);
+  const [pendingSubmissionsCount, setPendingSubmissionsCount] = useState(0);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+
+  const isAdmin = isAdminUser(user);
 
   const t = TRANSLATIONS[language];
 
@@ -169,6 +191,54 @@ export default function App() {
   // Test Firestore connection once on boot
   useEffect(() => {
     testConnection();
+  }, []);
+
+  // Load approved community recipes live from Firestore
+  useEffect(() => {
+    const q = query(
+      collection(db, 'recipeSubmissions'),
+      where('status', '==', 'approved'),
+      limit(100),
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const mapped: Recipe[] = snap.docs.map((docSnap) => {
+          const data = docSnap.data() as Record<string, unknown>;
+          const createdTs =
+            (data.createdAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? Date.now();
+          const updatedTs =
+            (data.updatedAt as { toMillis?: () => number } | undefined)?.toMillis?.() ?? createdTs;
+          return submissionToRecipe({
+            id: docSnap.id,
+            title: String(data.title || ''),
+            nativeName: String(data.nativeName || ''),
+            country: String(data.country || 'India'),
+            diet: data.diet === 'non-veg' ? 'non-veg' : 'veg',
+            prepMinutes: Number(data.prepMinutes || 15),
+            cookMinutes: Number(data.cookMinutes || 25),
+            servings: Number(data.servings || 4),
+            difficulty:
+              data.difficulty === 'Medium' || data.difficulty === 'Chef' ? data.difficulty : 'Easy',
+            description: String(data.description || ''),
+            ingredientsText: String(data.ingredientsText || ''),
+            stepsText: String(data.stepsText || ''),
+            imageUrl: String(data.imageUrl || ''),
+            authorUid: String(data.authorUid || ''),
+            authorName: String(data.authorName || 'Home Cook'),
+            status: 'approved',
+            reviewNote: String(data.reviewNote || ''),
+            createdAtMs: createdTs,
+            updatedAtMs: updatedTs,
+          });
+        });
+        setCommunityRecipes(mapped);
+      },
+      (err) => {
+        handleFirestoreError(err, OperationType.LIST, 'recipeSubmissions');
+      },
+    );
+    return unsub;
   }, []);
 
   // Persist user profile to Firestore adhering strictly to UserProfile blueprint
@@ -367,10 +437,23 @@ export default function App() {
     [pantrySet],
   );
 
+  const allRecipes = useMemo(
+    () => [...communityRecipes, ...RECIPES],
+    [communityRecipes],
+  );
+
+  const allRecipeMap = useMemo(() => {
+    const map = new Map<string, Recipe>(RECIPE_BY_ID);
+    for (const r of communityRecipes) {
+      map.set(r.id, r);
+    }
+    return map;
+  }, [communityRecipes]);
+
   // Filtered lists for each section
   const filteredRecipes = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return RECIPES.filter((recipe) => {
+    return allRecipes.filter((recipe) => {
       if (dietaryFilter !== 'all' && recipe.diet !== dietaryFilter) return false;
       if (selectedCountry !== 'All' && recipe.country !== selectedCountry) return false;
       if (favoritesOnly && !favoriteRecipeIds.includes(recipe.id)) return false;
@@ -382,24 +465,24 @@ export default function App() {
       }
       return true;
     });
-  }, [dietaryFilter, selectedCountry, favoritesOnly, searchQuery, favoriteRecipeIds]);
+  }, [allRecipes, dietaryFilter, selectedCountry, favoritesOnly, searchQuery, favoriteRecipeIds]);
 
   const specialRecipes = useMemo(() => {
-    return RECIPES.filter((recipe) => {
+    return allRecipes.filter((recipe) => {
       if (!recipe.isSpecial) return false;
       if (dietaryFilter !== 'all' && recipe.diet !== dietaryFilter) return false;
       if (selectedCountry !== 'All' && recipe.country !== selectedCountry) return false;
       return true;
     });
-  }, [dietaryFilter, selectedCountry]);
+  }, [allRecipes, dietaryFilter, selectedCountry]);
 
   const homeFilteredPool = useMemo(() => {
-    return RECIPES.filter((r) => {
+    return allRecipes.filter((r) => {
       if (dietaryFilter !== 'all' && r.diet !== dietaryFilter) return false;
       if (selectedCountry !== 'All' && r.country !== selectedCountry) return false;
       return true;
     });
-  }, [dietaryFilter, selectedCountry]);
+  }, [allRecipes, dietaryFilter, selectedCountry]);
 
   const homeFeaturedRecipes = useMemo(() => {
     return homeFilteredPool.slice(0, 6);
@@ -449,10 +532,15 @@ export default function App() {
   const savedFavoriteRecipes = useMemo(
     () =>
       favoriteRecipeIds
-        .map((id) => RECIPE_BY_ID.get(id))
+        .map((id) => allRecipeMap.get(id))
         .filter((r): r is Recipe => Boolean(r)),
-    [favoriteRecipeIds],
+    [favoriteRecipeIds, allRecipeMap],
   );
+
+  const openShareDish = (tab: 'submit' | 'mine' | 'admin' = 'submit') => {
+    setShareInitialTab(tab);
+    setShareOpen(true);
+  };
 
   const navigateTab = (tab: TabSection) => {
     setSelectedRecipe(null);
@@ -461,13 +549,13 @@ export default function App() {
   };
 
   const handleSurpriseMe = () => {
-    const pool = RECIPES.filter((r) => {
+    const pool = allRecipes.filter((r) => {
       if (activeTab === 'special' && !r.isSpecial) return false;
       if (dietaryFilter !== 'all' && r.diet !== dietaryFilter) return false;
       if (selectedCountry !== 'All' && r.country !== selectedCountry) return false;
       return true;
     });
-    const candidates = pool.length > 0 ? pool : RECIPES;
+    const candidates = pool.length > 0 ? pool : allRecipes;
     const picked = candidates[Math.floor(Math.random() * candidates.length)];
     if (picked) {
       setSelectedRecipe(picked);
@@ -485,9 +573,14 @@ export default function App() {
               type="button"
               onClick={() => setSettingsOpen(true)}
               aria-label={t.openMenuAria}
-              className="min-h-[44px] min-w-[44px] -ml-2 flex items-center justify-center rounded-xl text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+              className="relative min-h-[44px] min-w-[44px] -ml-2 flex items-center justify-center rounded-xl text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
             >
               <Menu className="w-5 h-5" />
+              {isAdmin && pendingSubmissionsCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {pendingSubmissionsCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -539,6 +632,19 @@ export default function App() {
               className="py-1 text-zinc-600 dark:text-zinc-400 hover:text-orange-600 dark:hover:text-orange-400 transition-colors whitespace-nowrap shrink-0"
             >
               {t.navKitchen} ({pantryIngredients.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => openShareDish(isAdmin && pendingSubmissionsCount > 0 ? 'admin' : 'submit')}
+              className="py-1 text-orange-600 dark:text-orange-400 hover:text-orange-700 font-semibold transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span>Share Dish</span>
+              {isAdmin && pendingSubmissionsCount > 0 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white">
+                  {pendingSubmissionsCount}
+                </span>
+              )}
             </button>
           </nav>
 
@@ -641,7 +747,7 @@ export default function App() {
               <div className="relative z-10 p-6 sm:p-10 max-w-2xl space-y-4">
                 <p className="text-xs font-medium text-orange-300 tracking-wide">
                   {formatT(t.heroBadge, {
-                    total: RECIPES.length.toLocaleString(),
+                    total: allRecipes.length.toLocaleString(),
                     countries: ALL_COUNTRIES.length,
                   })}
                 </p>
@@ -649,7 +755,7 @@ export default function App() {
                   {t.heroTitle}
                 </h1>
                 <p className="text-sm sm:text-base text-zinc-200 leading-relaxed max-w-xl">
-                  {formatT(t.heroSubtitle, { total: RECIPES.length.toLocaleString() })}
+                  {formatT(t.heroSubtitle, { total: allRecipes.length.toLocaleString() })}
                 </p>
                 <div className="flex flex-wrap items-center gap-3 pt-1">
                   <button
@@ -674,6 +780,14 @@ export default function App() {
                     className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/20 text-sm font-medium transition-colors whitespace-nowrap shrink-0"
                   >
                     {t.exploreSpecials}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openShareDish('submit')}
+                    className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md text-white border border-white/20 text-sm font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Share Dish</span>
                   </button>
                 </div>
               </div>
@@ -845,7 +959,7 @@ export default function App() {
                         homeFilteredPool.length,
                       ).toLocaleString(),
                       matched: homeFilteredPool.length.toLocaleString(),
-                      total: RECIPES.length.toLocaleString(),
+                      total: allRecipes.length.toLocaleString(),
                     })}
                   </span>
                 </div>
@@ -896,7 +1010,7 @@ export default function App() {
                 {formatT(t.showingMatchedCount, {
                   shown: Math.min(recipesLimit, filteredRecipes.length).toLocaleString(),
                   matched: filteredRecipes.length.toLocaleString(),
-                  total: RECIPES.length.toLocaleString(),
+                  total: allRecipes.length.toLocaleString(),
                 })}
               </span>
             </div>
@@ -934,6 +1048,15 @@ export default function App() {
               >
                 {formatT(t.savedButton, { count: favoriteRecipeIds.length })}
               </button>
+
+              <button
+                type="button"
+                onClick={() => openShareDish('submit')}
+                className="min-h-[44px] px-4 rounded-xl border border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-xs font-semibold inline-flex items-center justify-center gap-1.5 hover:border-orange-500 transition-colors whitespace-nowrap shrink-0"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Share Dish</span>
+              </button>
             </div>
 
             {filteredRecipes.length === 0 ? (
@@ -944,18 +1067,28 @@ export default function App() {
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   {t.noRecipesHint}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCountry('All');
-                    setSearchQuery('');
-                    setFavoritesOnly(false);
-                    updateAndSync({ dietaryFilter: 'all' });
-                  }}
-                  className="min-h-[44px] px-5 rounded-xl bg-orange-600 text-white text-sm font-medium hover:bg-orange-700 transition-colors"
-                >
-                  {t.resetFilters}
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => openShareDish('submit')}
+                    className="min-h-[44px] px-5 rounded-xl bg-orange-600 text-white text-sm font-medium hover:bg-orange-700 inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    <span>Share This Dish</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCountry('All');
+                      setSearchQuery('');
+                      setFavoritesOnly(false);
+                      updateAndSync({ dietaryFilter: 'all' });
+                    }}
+                    className="min-h-[44px] px-5 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                  >
+                    {t.resetFilters}
+                  </button>
+                </div>
               </div>
             ) : (
               <div className="space-y-8">
@@ -1179,6 +1312,9 @@ export default function App() {
         onSignIn={handleSignIn}
         onSignOut={handleSignOut}
         onSelectRecipe={(recipe) => setSelectedRecipe(recipe)}
+        onOpenShareDish={openShareDish}
+        isAdmin={isAdmin}
+        pendingSubmissionsCount={pendingSubmissionsCount}
       />
 
       <ProfileModal
@@ -1208,6 +1344,16 @@ export default function App() {
           if (tab !== undefined) navigateTab(tab);
         }}
         onSelectRecipe={(recipe) => setSelectedRecipe(recipe)}
+      />
+
+      <ShareDishModal
+        isOpen={shareOpen}
+        onClose={() => setShareOpen(false)}
+        user={user}
+        language={language}
+        onRequestSignIn={handleSignIn}
+        onPendingCountChange={setPendingSubmissionsCount}
+        initialTab={shareInitialTab}
       />
     </div>
   );

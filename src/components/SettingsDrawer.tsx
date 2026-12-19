@@ -7,6 +7,8 @@ import {
   LogIn,
   LogOut,
   Moon,
+  PlusCircle,
+  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -36,6 +38,9 @@ interface SettingsDrawerProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onSelectRecipe: (recipe: Recipe) => void;
+  onOpenShareDish?: (tab: 'submit' | 'mine' | 'admin') => void;
+  isAdmin?: boolean;
+  pendingSubmissionsCount?: number;
 }
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -53,6 +58,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onSignIn,
   onSignOut,
   onSelectRecipe,
+  onOpenShareDish,
+  isAdmin = false,
+  pendingSubmissionsCount = 0,
 }) => {
   if (!isOpen) return null;
 
@@ -123,6 +131,53 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               })}
             </div>
           </section>
+
+          {/* Community Dish Submissions */}
+          {onOpenShareDish && (
+            <section className="space-y-2.5">
+              <h3 className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                Community Recipes
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenShareDish('submit');
+                }}
+                className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-orange-200 dark:border-orange-900/60 bg-orange-50/80 dark:bg-orange-950/30 hover:border-orange-500 flex items-center justify-between gap-2 text-sm font-semibold text-orange-700 dark:text-orange-300 transition-colors"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <PlusCircle className="w-4 h-4" />
+                  <span>Share a Missing Dish</span>
+                </span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenShareDish('admin');
+                  }}
+                  className="w-full min-h-[48px] px-4 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-950 hover:border-emerald-500 flex items-center justify-between gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Review User Dishes</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    {pendingSubmissionsCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-white">
+                        {pendingSubmissionsCount}
+                      </span>
+                    )}
+                    <ChevronRight className="w-4 h-4 text-zinc-400" />
+                  </span>
+                </button>
+              )}
+            </section>
+          )}
 
           {/* Dark Mode Setting */}
           <section className="space-y-3">
