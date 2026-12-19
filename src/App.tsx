@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -126,8 +126,10 @@ export default function App() {
   const [selectedCountry, setSelectedCountry] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [favoritesOnly, setFavoritesOnly] = useState<boolean>(false);
+  const [homeLimit, setHomeLimit] = useState<number>(24);
   const [recipesLimit, setRecipesLimit] = useState<number>(24);
   const [specialLimit, setSpecialLimit] = useState<number>(24);
+  const homeLoadMoreRef = useRef<HTMLDivElement | null>(null);
 
   // Drawers & Modals
   const [pantryOpen, setPantryOpen] = useState(false);
@@ -391,27 +393,58 @@ export default function App() {
     });
   }, [dietaryFilter, selectedCountry]);
 
-  const homeFeaturedRecipes = useMemo(() => {
+  const homeFilteredPool = useMemo(() => {
     return RECIPES.filter((r) => {
       if (dietaryFilter !== 'all' && r.diet !== dietaryFilter) return false;
       if (selectedCountry !== 'All' && r.country !== selectedCountry) return false;
       return true;
-    }).slice(0, 6);
+    });
   }, [dietaryFilter, selectedCountry]);
 
+  const homeFeaturedRecipes = useMemo(() => {
+    return homeFilteredPool.slice(0, 6);
+  }, [homeFilteredPool]);
+
   const homeQuickRecipes = useMemo(() => {
-    return RECIPES.filter((r) => {
-      if (dietaryFilter !== 'all' && r.diet !== dietaryFilter) return false;
-      if (selectedCountry !== 'All' && r.country !== selectedCountry) return false;
-      return r.prepMinutes + r.cookMinutes <= 40;
-    }).slice(0, 3);
-  }, [dietaryFilter, selectedCountry]);
+    const featuredIds = new Set(homeFeaturedRecipes.map((r) => r.id));
+    return homeFilteredPool
+      .filter((r) => !featuredIds.has(r.id) && r.prepMinutes + r.cookMinutes <= 40)
+      .slice(0, 3);
+  }, [homeFilteredPool, homeFeaturedRecipes]);
+
+  const homeMoreRecipes = useMemo(() => {
+    const shownIds = new Set([
+      ...homeFeaturedRecipes.map((r) => r.id),
+      ...homeQuickRecipes.map((r) => r.id),
+    ]);
+    return homeFilteredPool.filter((r) => !shownIds.has(r.id));
+  }, [homeFilteredPool, homeFeaturedRecipes, homeQuickRecipes]);
 
   // Reset pagination when filters change
   useEffect(() => {
+    setHomeLimit(24);
     setRecipesLimit(24);
     setSpecialLimit(24);
   }, [dietaryFilter, selectedCountry, favoritesOnly, searchQuery]);
+
+  // Smoothly auto-load more recipes as user scrolls down on Home
+  useEffect(() => {
+    if (activeTab !== 'home' || selectedRecipe) return;
+    if (homeMoreRecipes.length <= homeLimit) return;
+    const node = homeLoadMoreRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setHomeLimit((n) => n + 24);
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [activeTab, selectedRecipe, homeMoreRecipes.length, homeLimit]);
 
   const savedFavoriteRecipes = useMemo(
     () =>
@@ -459,9 +492,16 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigateTab('home')}
-              className="font-display text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 whitespace-nowrap shrink-0"
             >
-              Recipe Cross
+              <img
+                src="/src/assets/images/recipe_cross_logo_1797653328610.jpg"
+                alt="Recipe Cross logo"
+                className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg object-cover shrink-0"
+              />
+              <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
+                Recipe Cross
+              </span>
             </button>
           </div>
 
@@ -784,6 +824,60 @@ export default function App() {
                     />
                   ))}
                 </div>
+              </section>
+            )}
+            {/* All Recipes Stream on Home */}
+            {homeMoreRecipes.length > 0 && (
+              <section className="space-y-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+                      {t.recipesTitle}
+                    </h2>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                      {t.recipesSubtitle}
+                    </p>
+                  </div>
+                  <span className="font-mono-nums text-xs text-zinc-500 dark:text-zinc-400">
+                    {formatT(t.showingMatchedCount, {
+                      shown: Math.min(
+                        homeFeaturedRecipes.length + homeQuickRecipes.length + homeLimit,
+                        homeFilteredPool.length,
+                      ).toLocaleString(),
+                      matched: homeFilteredPool.length.toLocaleString(),
+                      total: RECIPES.length.toLocaleString(),
+                    })}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {homeMoreRecipes.slice(0, homeLimit).map((recipe) => (
+                    <RecipeCard
+                      key={recipe.id}
+                      recipe={recipe}
+                      language={language}
+                      isFavorite={favoriteRecipeIds.includes(recipe.id)}
+                      isLiked={likedRecipeIds.includes(recipe.id)}
+                      onToggleFavorite={handleToggleFavorite}
+                      onSelect={setSelectedRecipe}
+                      pantryMatchCount={getPantryMatchCount(recipe)}
+                    />
+                  ))}
+                </div>
+
+                {homeMoreRecipes.length > homeLimit && (
+                  <div ref={homeLoadMoreRef} className="flex flex-col items-center gap-2 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setHomeLimit((n) => n + 24)}
+                      className="min-h-[48px] px-7 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 hover:border-orange-600 text-sm font-medium text-zinc-900 dark:text-zinc-100 transition-colors"
+                    >
+                      {formatT(t.loadMoreRecipes, {
+                        remaining: homeMoreRecipes.length - homeLimit,
+                      })}
+                    </button>
+                  </div>
+                )}
               </section>
             )}
           </div>

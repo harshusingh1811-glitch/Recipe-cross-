@@ -26,7 +26,7 @@ export const RESEARCHED_DISH_PHOTOS: Record<string, string> = {
   "India||Hooman (Tangy Coconut Fish Curry)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Meen_curry_2_%28cropped%29.JPG/960px-Meen_curry_2_%28cropped%29.JPG",
   "India||Street-Style Hakka Garlic Noodles": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg/960px-Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg",
   "India||छोले मसाला (Spiced Chickpea Curry)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Chana_masala.jpg/960px-Chana_masala.jpg",
-  "India||दाल तड़का (Tempered Lentils)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Punjabi_style_Dal_Makhani.jpg/960px-Punjabi_style_Dal_Makhani.jpg",
+  "India||दाल तड़का (Tempered Lentils)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Dal_Tadka_01_%2836779549481%29.jpg/960px-Dal_Tadka_01_%2836779549481%29.jpg",
   "India||पालक पनीर (Spinach Cottage Cheese)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Palakpaneer_Rayagada_Odisha_0009.jpg/960px-Palakpaneer_Rayagada_Odisha_0009.jpg",
   "India||बैंगन भर्ता (Fire-Roasted Eggplant Mash)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Baigan_Bharta_from_Nagpur.JPG/960px-Baigan_Bharta_from_Nagpur.JPG",
   "India||मुर्ग मखनी (Tandoori Tomato Curry)": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",

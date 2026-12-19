@@ -849,11 +849,71 @@ const flagshipWithImages: Recipe[] = FLAGSHIP_RECIPES.map((r) => ({
     resolveDishPhotoUrl(r.artworkVariant, r.diet),
 }));
 
+function interleaveCatalogRecipes(catalog: Recipe[]): Recipe[] {
+  // Group recipes by their unique core dish key so variations of the same dish never cluster together
+  const dishBuckets = new Map<string, Recipe[]>();
+  for (const recipe of catalog) {
+    const key = `${recipe.country}||${recipe.nativeName}`;
+    const list = dishBuckets.get(key);
+    if (list) {
+      list.push(recipe);
+    } else {
+      dishBuckets.set(key, [recipe]);
+    }
+  }
+
+  // Group dish keys by country and round-robin pick one dish per country per wave
+  const countryDishes = new Map<string, string[]>();
+  for (const key of dishBuckets.keys()) {
+    const country = key.split('||')[0];
+    const list = countryDishes.get(country);
+    if (list) {
+      list.push(key);
+    } else {
+      countryDishes.set(country, [key]);
+    }
+  }
+
+  const orderedDishKeys: string[] = [];
+  const countries = Array.from(countryDishes.keys());
+  let dishRound = 0;
+  let addedInRound = true;
+  while (addedInRound) {
+    addedInRound = false;
+    for (const country of countries) {
+      const list = countryDishes.get(country)!;
+      if (dishRound < list.length) {
+        orderedDishKeys.push(list[dishRound]);
+        addedInRound = true;
+      }
+    }
+    dishRound += 1;
+  }
+
+  // Emit wave by wave: 1st variation of every distinct dish, then 2nd variation, etc.
+  const interleaved: Recipe[] = [];
+  let maxBucketLen = 0;
+  for (const list of dishBuckets.values()) {
+    if (list.length > maxBucketLen) maxBucketLen = list.length;
+  }
+
+  for (let wave = 0; wave < maxBucketLen; wave += 1) {
+    for (const key of orderedDishKeys) {
+      const list = dishBuckets.get(key)!;
+      if (wave < list.length) {
+        interleaved.push(list[wave]);
+      }
+    }
+  }
+
+  return interleaved;
+}
+
 const flagshipIds = new Set(flagshipWithImages.map((r) => r.id));
 
 export const RECIPES: Recipe[] = [
   ...flagshipWithImages,
-  ...buildGlobalCatalog(flagshipIds),
+  ...interleaveCatalogRecipes(buildGlobalCatalog(flagshipIds)),
 ];
 
 export const RECIPE_BY_ID = new Map<string, Recipe>(
